@@ -185,10 +185,17 @@ func main() {
 	}
 	name := false
 	truth(name)
+	no := false
+	yes := true
+	truth(no || no)
+	truth(yes && no)
+	same := count
+	show("copy", same)
 
 	c := get_byte()
 	for c >= 0 {
 		put_byte(c)
 		c = get_byte()
 	}
+	count = 1 // is not the status
 }

@@ -5,7 +5,7 @@ A Go compiler that builds itself from a few bytes, on the way to the present Go,
 | Step | Written in | Translates | State |
 |---|---|---|---|
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
-| G1, [g1.f90](g1.f90) | Fortran of F0, 4,200 tokens and the common 2,700 | the Go of `g2.go` | runs, builds G2 |
+| G1, [g1.f90](g1.f90) | Fortran of F0, 2,600 tokens and the common 5,200 | the Go of `g2.go` | runs, builds G2 |
 | G2, [g2.go](g2.go) | Go, 10,200 tokens | a subset of Go, itself | runs, translates itself |
 | G3 … | Go | what the compiler of Go 1.5 needs | open |
 | Go 1.5, downloaded | Go | Go | |
