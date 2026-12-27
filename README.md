@@ -49,3 +49,5 @@ holds programs whose output comes from the usual compiler (`NAME.expected`), and
 Open: which parts of the standard library of Go 1.5 are used unchanged, and which operating system the first Go programs expect.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
+
+Go is a trademark of Google. This project is independent of the owner and not endorsed by it.
