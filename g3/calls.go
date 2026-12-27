@@ -108,6 +108,10 @@ func endCall(kind int, object int, slot int, block int, size int, isDeferred boo
 		emit(iLoad64, 0, 4, 0)
 	} else {
 		emit(iLoad64, 0, 7, slot)
+		label := newCheck(methodCheck)
+		flush()
+		out("jump_is t0 0 ")
+		outLabel(label)
 		set(1, methodNumber(object))
 		plain("call x_method\n")
 		set(4, 0)

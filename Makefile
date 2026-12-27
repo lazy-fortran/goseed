@@ -1,5 +1,6 @@
 # Fetches fortseed at a fixed commit and uses its rules. G2 is built from the seed. The Go compiler builds it for comparison only.
 #   make -j4 test                 ARCH=riscv64 or ARCH=aarch64 for another processor, with qemu-user
+MAKEFLAGS += --no-builtin-rules
 FORTSEED_COMMIT := 46275b706b61b7ba1d23c1e85c486476e7d56d03
 FORTSEED ?= build/fortseed-$(FORTSEED_COMMIT)
 FIRST := g1
@@ -16,3 +17,4 @@ build/fortseed-$(FORTSEED_COMMIT)/stage.mk:
 
 build/host: g2.go host.go
 	go build -o $@ $^
+include g3.mk

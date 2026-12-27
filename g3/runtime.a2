@@ -197,7 +197,7 @@ push t0
 push t1
 copy t0 t2
 call x_message
-address t0 x_colon
+address t0 x_point
 call x_message
 pop t0
 call x_number
@@ -343,17 +343,20 @@ return
 :f_stop
 load64 t0 t5 0
 jump x_stop
-:x_checks
+:x_checks                     ! 20 bytes each
 "index outside"
-zeros 13
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 "section outside"
-zeros 11
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 "division by zero"
-zeros 10
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 "interface of another type"
-zeros 7
+00 00 00 00 00 00 00
 "method of nil"
-zeros 13
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+:x_point
+":"
+00
 :x_colon
 ": "
 00

@@ -311,6 +311,7 @@ const (
 	sliceCheck
 	divideCheck
 	typeCheck
+	methodCheck
 )
 
 var checks int

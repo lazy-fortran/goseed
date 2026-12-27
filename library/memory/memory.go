@@ -8,6 +8,8 @@ type Pointer unsafe.Pointer
 func move(to, from Pointer, bytes int) // runtime.a2
 func rawSpace(bytes int) Pointer       // of zeros
 
+var End = func(status int) { stop(status) } // the package os writes its files there
+
 func Move(to, from Pointer, bytes int)   { move(to, from, bytes) }
 func Space(bytes int) Pointer            { return rawSpace(bytes) }
 func At(p Pointer, distance int) Pointer { return Pointer(uintptr(p) + uintptr(distance)) }

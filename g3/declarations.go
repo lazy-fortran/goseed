@@ -688,7 +688,9 @@ func readPackage(p int, firstFile int, lastFile int) { // its declarations
 }
 
 func declaration() {
-	if take(wConst) {
+	if take(wPackage) { // several files in one
+		takeName()
+	} else if take(wConst) {
 		constants(false)
 	} else if take(wVar) {
 		variables()

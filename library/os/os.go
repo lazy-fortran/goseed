@@ -1,11 +1,12 @@
 // Files exist in memory only. If the input of the program is an archive in the tar format, its first file holds the arguments,
-// separated by blanks or line ends, and the others are the files that the program finds. Its output is then an archive of all files
+// separated by blanks or line ends, behind environment variables as NAME=VALUE, and the others are the files that the program finds. Its output is then an archive of all files
 // that it wrote, "-" being the standard output. Any other input is the standard input, and the standard output is the output.
 package os
 
 import (
 	"errors"
 	"io"
+	"memory"
 	"syscall"
 	"time"
 )
@@ -160,6 +161,7 @@ func words(b []byte) []string {
 }
 
 func init() {
+	memory.End = Exit
 	var input []byte
 	for {
 		c := get_byte()
@@ -193,6 +195,9 @@ func init() {
 			bytes := input[at : at+length : at+length]
 			if Args == nil {
 				Args = words(bytes)
+				for len(Args) > 1 && setVariable(Args[0]) {
+					Args = Args[1:]
+				}
 			} else {
 				enter(plain(name), bytes)
 			}
@@ -201,6 +206,27 @@ func init() {
 			at += (length + 511) &^ 511
 		}
 	}
+}
+
+var variables = map[string]string{}
+
+func setVariable(word string) bool {
+	for i := range word {
+		if word[i] == '=' {
+			variables[word[:i]] = word[i+1:]
+			return true
+		}
+	}
+	return false
+}
+
+func Getenv(name string) string { return variables[name] }
+
+func Getwd() (string, error) {
+	if folder := variables["PWD"]; folder != "" {
+		return folder, nil
+	}
+	return "/", nil
 }
 
 func writeAll(b []byte) {
@@ -435,6 +461,19 @@ func (m FileMode) IsDir() bool     { return m&ModeDir != 0 }
 func (m FileMode) IsRegular() bool { return m&ModeType == 0 }
 func (m FileMode) Perm() FileMode  { return m & ModePerm }
 
+func (m FileMode) String() string { // like drwxr-xr-x
+	b := []byte("-rwxrwxrwx")
+	if m.IsDir() {
+		b[0] = 'd'
+	}
+	for i := range b[1:] {
+		if m>>uint(8-i)&1 == 0 {
+			b[i+1] = '-'
+		}
+	}
+	return string(b)
+}
+
 type FileInfo interface {
 	Name() string
 	Size() int64
@@ -463,7 +502,7 @@ func (i fileInfo) Mode() FileMode {
 	if i.of.isFolder {
 		return ModeDir | 0755
 	}
-	return 0755
+	return 0644
 }
 
 func Stat(name string) (FileInfo, error) {
@@ -480,9 +519,7 @@ func (f *File) Chmod(mode FileMode) error    { return nil }
 func Chmod(name string, mode FileMode) error { return nil }
 func SameFile(a, b FileInfo) bool            { return a.(fileInfo).of.name == b.(fileInfo).of.name }
 func Readlink(name string) (string, error)   { return "", &PathError{"readlink", name, syscall.EINVAL} }
-func Getwd() (string, error)                 { return "/", nil }
 func TempDir() string                        { return "tmp" }
-func Getenv(name string) string              { return "" }
 func Getpid() int                            { return 1 }
 
 func (f *File) names() []string {
@@ -493,7 +530,7 @@ func (f *File) names() []string {
 	var result []string
 	known := map[string]bool{}
 	for _, name := range names {
-		if entries[name] == nil || len(name) <= len(path) || name[:len(path)] != path {
+		if len(name) <= len(path) || name[:len(path)] != path || entries[name] == nil {
 			continue
 		}
 		name = name[len(path):]

@@ -201,6 +201,7 @@ const ( // words in the order of enterWords in main
 	wPrintTruth
 	wPrintPointer
 	wPrintInterface
+	wFinish
 	wLast
 )
 

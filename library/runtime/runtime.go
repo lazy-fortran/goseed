@@ -267,8 +267,10 @@ func report() {
 		printInterface(x)
 	}
 	printText("\n")
-	stop(2)
+	End(2)
 }
+
+func finish() { End(0) } // behind main
 
 // ------ print
 

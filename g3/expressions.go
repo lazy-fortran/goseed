@@ -168,7 +168,7 @@ func methodExpression(t int, name int) { // T.Method: a function with the receiv
 		signed++
 	}
 	f := startType(tFunction, 0)
-	typeMembers[f] = typeMembers[method] + 1
+	typeMembers[f] = int32(int(typeMembers[method]) + 1)
 	typeResults[f] = typeResults[method]
 	typeCount[f] = typeCount[method]
 	for i := first; i < signed; i++ {

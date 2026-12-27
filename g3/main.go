@@ -246,7 +246,10 @@ func forward(class int, object int, receiver int, f int, from int) { // calls th
 
 func outForward(number int) {
 	putLabel(returnLabel)
-	plain("stack_from t7\npop t7\nreturn\n:")
+	plain("stack_from t7\npop t7\nreturn\n")
+	writeChecks(0)
+	flush()
+	put_byte(':')
 }
 
 func outHead(number int) {
@@ -344,6 +347,10 @@ func writeStart() {
 	}
 	out("call ")
 	outFunction(s)
+	if find(wFinish, runtimePackage) != 0 {
+		out("\ncall ")
+		outFunction(find(wFinish, runtimePackage))
+	}
 	out("\nset t0 0\njump x_stop\n")
 }
 
@@ -597,7 +604,7 @@ func main() {
 	enterWords("realAdd realSubtract realMultiply realDivide realLess realLessEqual realEqual realFromWhole realFromUnsigned realToWhole realToUnsigned realRound realFromSingle realToSingle ", kName)
 	enterWords("divideUnsigned remainderUnsigned joinText compareText equalValues equalInterfaces textOfBytes bytesOfText textOfRunes runesOfText textOfRune decodeRune ", kName)
 	enterWords("growSlice makeSlice appendSlice copySlice newMap mapFind mapPlace mapDelete mapNext mapKey mapValue mapLength isType needType implements needMethods panicValue recoverValue ", kName)
-	enterWords("printText printWhole printUnsigned printReal printTruth printPointer printInterface ", kName)
+	enterWords("printText printWhole printUnsigned printReal printTruth printPointer printInterface finish ", kName)
 	names++ // wLast
 	enterWords("windows darwin freebsd netbsd openbsd dragonfly plan9 solaris nacl android linux 386 amd64 arm arm64 ppc64 ppc64le test ", kName)
 	systemWords = names
@@ -615,6 +622,9 @@ func main() {
 	if find(wMain, program) != 0 {
 		present = 0
 		useFunction(find(wMain, program))
+	}
+	if find(wFinish, runtimePackage) != 0 {
+		useFunction(find(wFinish, runtimePackage))
 	}
 	for i := 0; i < starts; i++ {
 		enqueue(int(startSymbol[i]))
