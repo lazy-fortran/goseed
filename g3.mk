@@ -88,3 +88,8 @@ $(patsubst %,$P/%,compile asm link pack): $P/%: $(GO)/rules.mk $(B)/g3 g3/runtim
 
 go: $(GO)/rules.mk $(patsubst %,$P/%,compile asm link pack)
 	+$(MAKE) --no-builtin-rules -f go.mk GO=$(GO) P=$P
+
+# ------ The present Go
+.PHONY: present
+present: go
+	+$(MAKE) --no-builtin-rules -f later.mk GO=$(GO)

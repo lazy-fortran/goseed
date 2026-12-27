@@ -1,6 +1,6 @@
 # goseed
 
-A Go compiler that builds itself from a few bytes and then the official compiler of Go 1.5.4, byte for byte. No C is needed.
+A Go compiler that builds itself from a few bytes and then the official Go 1.27.5, byte for byte. No C is needed.
 
 | Step | Written in | Translates | State |
 |---|---|---|---|
@@ -9,7 +9,7 @@ A Go compiler that builds itself from a few bytes and then the official compiler
 | G2, [g2.go](g2.go) | Go, 10,200 tokens | a subset of Go, itself | runs, translates itself |
 | G3, [g3/](g3) | the Go of G2, 8,500 lines | Go 1.5 without goroutines, itself | runs, translates itself and Go 1.5.4 |
 | Go 1.5.4, downloaded | Go | Go | its compiler, assembler, linker and `pack` are the same bytes as in the official distribution |
-| Go 1.17, 1.20, 1.22, 1.24, present | Go | Go | open |
+| Go 1.17, 1.20, 1.22, 1.24, 1.26, 1.27.5 | Go | Go | all ten programs of 1.27.5 are the same bytes as in the official distribution |
 
 The usual path starts with Go 1.4, which is written in C. The [conditions of the Go project](https://go.dev/doc/install/source): 1.5 to 1.19 need Go 1.4 or newer, 1.20 needs 1.17, 1.22 needs 1.20, later versions need the even one two before.
 
@@ -45,12 +45,18 @@ The output is [assembly for every processor](https://github.com/lazy-fortran/for
 [tools/plan.go](tools/plan.go) finds the files and options of every package with `go/build`, as the `go` command does.
 At the end the SHA-256 values are compared with those of the [official distribution](https://go.dev/dl/#go1.5.4).
 
+## Go 1.27.5
+
+`make present` goes on from Go 1.5.4. Each version is built by the one before with its own `make.bash`, and the last one builds itself once more. Then `go`, `gofmt` and the eight tools, among them
+the compiler and the linker, are compared with the [official distribution](https://go.dev/dl/#go1.27.5) for Linux on x86-64.
+
 ## Run it
 
 ```sh
 make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
 make -j4 go                   # the tools of Go 1.5.4 for Linux on x86-64, below build/ARCH/go/bin
+make -j4 present              # Go 1.27.5, below build/later/again/go
 ```
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit and the sources of Go 1.5.4 with a fixed SHA-256 value. It builds G1, G2, G2 with itself, G3 and G3 with itself. The test also builds G2 and G3 with the usual
