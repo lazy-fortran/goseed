@@ -109,22 +109,22 @@ const ( // instructions of A2
 	iStack
 )
 
-var source [maxSource]byte
+var source [maxSource]int
 var length, at, line int
-var namePlace, nameLength, nameNext, nameSymbol [maxNames]int32
-var hashName [maxHashes]int32
+var namePlace, nameLength, nameNext, nameSymbol [maxNames]int
+var hashName [maxHashes]int
 var names int
 
 var symbols int
-var symName, symClass, symType, symPlace, symNext, symBefore [maxSymbols]int32
+var symName, symClass, symType, symPlace, symNext, symBefore [maxSymbols]int
 
 var types int
-var typeKind, typeElement, typeCount, typeSize, typeField [maxSymbols]int32
+var typeKind, typeElement, typeCount, typeSize, typeField [maxSymbols]int
 
 var kind, value, textLength int // present token
-var text [maxTexts]byte
+var text [maxTexts]int
 var texts, textBytes int
-var textFirst, textSize [maxSymbols]int32
+var textFirst, textSize [maxSymbols]int
 
 var xPlace bool // expression: a place, or a value in t0
 var xType, xBase, xDistance int
@@ -134,7 +134,7 @@ var hasBreak bool
 var waiting int
 var wOp, wA, wB, wN [window]int
 var checks int
-var checkLine, checkLabel [maxSymbols]int32
+var checkLine, checkLabel [maxSymbols]int
 
 func say(s string) {
 	for i := 0; i < len(s); i++ {
@@ -156,7 +156,7 @@ func fail(s string) {
 	say(s)
 	say(", near: ")
 	for i := at; i < length && source[i] != 10; i++ {
-		put_error_byte(int(source[i]))
+		put_error_byte(source[i])
 	}
 	put_error_byte(10)
 	stop(1)
@@ -185,7 +185,10 @@ func outDigit(d int) {
 }
 
 func outHex(n int) {
-	shift := 60
+	outDigits(n, 60)
+}
+
+func outDigits(n int, shift int) { // hexadecimal, from the digit at this bit downwards
 	for shift > 0 && (n>>shift)&15 == 0 {
 		shift -= 4
 	}
@@ -207,69 +210,38 @@ func outLabel(n int) {
 
 func outName(name int) {
 	out("f_")
-	for i := 0; i < int(nameLength[name]); i++ {
-		put_byte(int(source[int(namePlace[name])+i]))
+	for i := 0; i < nameLength[name]; i++ {
+		put_byte(source[namePlace[name]+i])
 	}
 }
 
-func outOp(op int) {
-	switch op {
-	case iSet:
-		out("set")
-	case iCopy:
-		out("copy")
-	case iAdd:
-		out("add")
-	case iSubtract:
-		out("subtract")
-	case iMultiply:
-		out("multiply")
-	case iDivide:
-		out("divide")
-	case iRemainder:
-		out("remainder")
-	case iAnd:
-		out("and")
-	case iOr:
-		out("or")
-	case iXor:
-		out("xor")
-	case iLeft:
-		out("shift_left")
-	case iRight:
-		out("shift_right")
-	case iAddNumber:
-		out("add_number")
-	case iLoad8:
-		out("load8")
-	case iLoad32:
-		out("load32")
-	case iLoad64:
-		out("load64")
-	case iStore8:
-		out("store8")
-	case iStore32:
-		out("store32")
-	case iStore64:
-		out("store64")
-	case iPush:
-		out("push")
-	case iPop:
-		out("pop")
-	case iAddress:
-		out("address")
-	case iStack:
-		out("stack_to")
+func outWord(s string, number int) { // the word with this number, each has a blank behind it
+	i := 0
+	for number > 1 {
+		if int(s[i]) == ' ' {
+			number--
+		}
+		i++
 	}
+	for int(s[i]) != ' ' {
+		put_byte(int(s[i]))
+		i++
+	}
+}
+
+func outOp(op int) { // in the order of i..., comparisons have no word here
+	if op > iRight {
+		op = op - iGreaterEqual + iRight
+	}
+	outWord("set copy add subtract multiply divide remainder and or xor shift_left shift_right add_number load8 load32 load64 store8 store32 store64 push pop address stack_to ", op)
 }
 
 func outComparison(op int) {
-	switch op {
-	case iEqual, iNotEqual:
+	if op == iEqual || op == iNotEqual {
 		out("equal t0 t1")
-	case iLess, iGreaterEqual:
+	} else if op == iLess || op == iGreaterEqual {
 		out("less t0 t1")
-	default:
+	} else {
 		out("less t1 t0\ncopy t0 t1")
 	}
 	if op == iNotEqual || op == iLessEqual || op == iGreaterEqual {
@@ -297,7 +269,7 @@ func outInstruction(i int) {
 		}
 		if op == iAddNumber || op >= iLoad8 && op <= iStore64 {
 			put_byte(' ')
-			outHex(wN[i] & 4294967295)
+			outDigits(wN[i], 28)
 		}
 	}
 	put_byte(10)
@@ -384,20 +356,19 @@ func jumpIfZero(label int) {
 		waiting--
 	}
 	flush()
-	switch op {
-	case iEqual:
+	if op == iEqual {
 		out("jump_not_equal t0 t1")
-	case iNotEqual:
+	} else if op == iNotEqual {
 		out("jump_equal t0 t1")
-	case iLess:
+	} else if op == iLess {
 		out("jump_less_equal t1 t0")
-	case iLessEqual:
+	} else if op == iLessEqual {
 		out("jump_less t1 t0")
-	case iGreater:
+	} else if op == iGreater {
 		out("jump_less_equal t0 t1")
-	case iGreaterEqual:
+	} else if op == iGreaterEqual {
 		out("jump_less t0 t1")
-	default:
+	} else {
 		out("jump_is t0 0")
 	}
 	outLabel(label)
@@ -426,36 +397,36 @@ func same(a int, b int, count int) bool {
 func findName(place int, count int) int { // the same number for the same name
 	hash := 0
 	for i := 0; i < count; i++ {
-		hash = (hash*31 + int(source[place+i])) & (maxHashes - 1)
+		hash = (hash*31 + source[place+i]) & (maxHashes - 1)
 	}
-	name := int(hashName[hash])
+	name := hashName[hash]
 	for name != 0 {
-		if int(nameLength[name]) == count && same(int(namePlace[name]), place, count) {
+		if nameLength[name] == count && same(namePlace[name], place, count) {
 			return name
 		}
-		name = int(nameNext[name])
+		name = nameNext[name]
 	}
 	names++
 	limit(names, maxNames)
-	namePlace[names] = int32(place)
-	nameLength[names] = int32(count)
+	namePlace[names] = place
+	nameLength[names] = count
 	nameNext[names] = hashName[hash]
-	hashName[hash] = int32(names)
+	hashName[hash] = names
 	return names
 }
 
 func character() int { // in quotes, at is on it
-	c := int(source[at])
+	c := source[at]
 	at++
 	if c != '\\' {
 		return c
 	}
-	c = int(source[at])
+	c = source[at]
 	at++
-	switch c {
-	case 'n':
+	if c == 'n' {
 		return 10
-	case 't':
+	}
+	if c == 't' {
 		return 9
 	}
 	return c
@@ -472,7 +443,7 @@ func endsStatement() bool { // a line that ends with this token ends a statement
 func skip() bool { // blanks and comments. True if a statement ended with the line
 	ends := endsStatement()
 	for at < length {
-		c := int(source[at])
+		c := source[at]
 		if c == '/' && source[at+1] == '/' {
 			for source[at] != 10 {
 				at++
@@ -509,18 +480,18 @@ func next() {
 	if at >= length {
 		return
 	}
-	c := int(source[at])
+	c := source[at]
 	first := at
 	if isLetter(c) {
-		for isLetter(int(source[at])) || isDigit(int(source[at])) {
+		for isLetter(source[at]) || isDigit(source[at]) {
 			at++
 		}
 		kind = tokenName
 		value = findName(first, at-first)
 	} else if isDigit(c) {
 		kind = tokenNumber
-		for isDigit(int(source[at])) {
-			value = value*10 + int(source[at]) - '0'
+		for isDigit(source[at]) {
+			value = value*10 + source[at] - '0'
 			at++
 		}
 	} else if c == '\'' {
@@ -534,7 +505,7 @@ func next() {
 		value = textBytes
 		for source[at] != '"' {
 			limit(textBytes+1, maxTexts)
-			text[textBytes] = byte(character())
+			text[textBytes] = character()
 			textBytes++
 		}
 		at++
@@ -542,8 +513,8 @@ func next() {
 	} else {
 		at++
 		kind = c + 256
-		if isPair(c, int(source[at])) {
-			kind = kind + 256*int(source[at])
+		if isPair(c, source[at]) {
+			kind = kind + 256*source[at]
 			at++
 		}
 	}
@@ -592,15 +563,15 @@ func takeName() int {
 func newSymbol(name int, class int, t int) int {
 	symbols++
 	limit(symbols, maxSymbols)
-	symName[symbols] = int32(name)
-	symClass[symbols] = int32(class)
-	symType[symbols] = int32(t)
+	symName[symbols] = name
+	symClass[symbols] = class
+	symType[symbols] = t
 	symPlace[symbols] = 0
 	symNext[symbols] = 0
 	symBefore[symbols] = 0
 	if class != aField {
 		symBefore[symbols] = nameSymbol[name]
-		nameSymbol[name] = int32(symbols)
+		nameSymbol[name] = symbols
 	}
 	return symbols
 }
@@ -616,22 +587,22 @@ func leaveScope(count int) { // the symbols behind this number are no longer kno
 func newType(k int, element int, count int, size int) int { // the same number for the same type
 	if k != tStruct {
 		for t := tString; t <= types; t++ {
-			if int(typeKind[t]) == k && int(typeElement[t]) == element && int(typeCount[t]) == count {
+			if typeKind[t] == k && typeElement[t] == element && typeCount[t] == count {
 				return t
 			}
 		}
 	}
 	types++
 	limit(types, maxSymbols)
-	typeKind[types] = int32(k)
-	typeElement[types] = int32(element)
-	typeCount[types] = int32(count)
-	typeSize[types] = int32(size)
+	typeKind[types] = k
+	typeElement[types] = element
+	typeCount[types] = count
+	typeSize[types] = size
 	return types
 }
 
 func aligned(n int, t int) int {
-	size := int(typeSize[t])
+	size := typeSize[t]
 	if size > 4 {
 		size = 8
 	}
@@ -642,11 +613,11 @@ func constant() int { // sums and products from left to right, enough for the le
 	minus := take('-')
 	n := value
 	if kind == tokenName {
-		s := int(nameSymbol[value])
+		s := nameSymbol[value]
 		if symClass[s] != aConstant {
 			fail("constant expected")
 		}
-		n = int(symPlace[s])
+		n = symPlace[s]
 	} else if kind != tokenNumber {
 		fail("constant expected")
 	}
@@ -674,7 +645,7 @@ func readType() int {
 		if element == tString || typeKind[element] == tSlice {
 			fail("strings and slices exist only as arguments")
 		}
-		return newType(tArray, element, count, count*int(typeSize[element]))
+		return newType(tArray, element, count, count*typeSize[element])
 	}
 	if kind != tokenName {
 		fail("type expected")
@@ -682,14 +653,13 @@ func readType() int {
 	word := value
 	if word >= wInt && word <= wString {
 		next()
-		switch word {
-		case wInt:
+		if word == wInt {
 			return tInt
-		case wInt32:
+		} else if word == wInt32 {
 			return tInt32
-		case wByte:
+		} else if word == wByte {
 			return tByte
-		case wBool:
+		} else if word == wBool {
 			return tBool
 		}
 		return tString
@@ -698,12 +668,12 @@ func readType() int {
 		next()
 		return structType()
 	}
-	s := int(nameSymbol[word])
+	s := nameSymbol[word]
 	if symClass[s] != aType {
 		fail("type expected")
 	}
 	next()
-	return int(symType[s])
+	return symType[s]
 }
 
 func structType() int {
@@ -723,13 +693,13 @@ func structType() int {
 		}
 		for f := first; f <= end; f++ {
 			size = aligned(size, fieldType)
-			symType[f] = int32(fieldType)
-			symPlace[f] = int32(size)
-			size += int(typeSize[fieldType])
+			symType[f] = fieldType
+			symPlace[f] = size
+			size += typeSize[fieldType]
 			if last == 0 {
-				typeField[t] = int32(f)
+				typeField[t] = f
 			} else {
-				symNext[last] = int32(f)
+				symNext[last] = f
 			}
 			last = f
 		}
@@ -737,7 +707,7 @@ func structType() int {
 			expect(';')
 		}
 	}
-	typeSize[t] = int32((size + 7) / 8 * 8)
+	typeSize[t] = (size + 7) / 8 * 8
 	return t
 }
 
@@ -749,12 +719,11 @@ func valueOf(t int) {
 }
 
 func load(r int, t int, base int, distance int) {
-	switch t {
-	case tByte, tBool:
+	if t == tByte || t == tBool {
 		instruction(iLoad8, r, base, distance)
-	case tInt32:
+	} else if t == tInt32 {
 		instruction(iLoad32, r, base, distance)
-	default:
+	} else {
 		instruction(iLoad64, r, base, distance)
 	}
 }
@@ -783,14 +752,14 @@ func toValue() {
 }
 
 func newCheck() int {
-	if checks > 0 && int(checkLine[checks-1]) == line {
-		return int(checkLabel[checks-1])
+	if checks > 0 && checkLine[checks-1] == line {
+		return checkLabel[checks-1]
 	}
 	limit(checks, maxSymbols)
-	checkLine[checks] = int32(line)
-	checkLabel[checks] = int32(newLabel())
+	checkLine[checks] = line
+	checkLabel[checks] = newLabel()
 	checks++
-	return int(checkLabel[checks-1])
+	return checkLabel[checks-1]
 }
 
 func jumpOutside(a int, b int) { // unless 0 <= a < b
@@ -829,7 +798,7 @@ func element() { // [index] behind an array, a slice or a string
 	distance := xDistance
 	t := xType
 	pair := isPairType(t)
-	count := int(typeCount[t])
+	count := typeCount[t]
 	if !xPlace || typeKind[t] != tArray && !pair {
 		fail("no array")
 	}
@@ -842,7 +811,7 @@ func element() { // [index] behind an array, a slice or a string
 		fail("int expected")
 	}
 	expect(']')
-	of := int(typeElement[t])
+	of := typeElement[t]
 	if t == tString {
 		of = tByte
 	}
@@ -851,7 +820,7 @@ func element() { // [index] behind an array, a slice or a string
 		if wN[last] < 0 || wN[last] >= count {
 			fail("index outside the array")
 		}
-		xDistance = distance + wN[last]*int(typeSize[of])
+		xDistance = distance + wN[last]*typeSize[of]
 		waiting = last
 	} else {
 		if base == 0 {
@@ -864,7 +833,7 @@ func element() { // [index] behind an array, a slice or a string
 			instruction(iSet, 1, 0, count)
 		}
 		jumpOutside(0, 1)
-		scale(int(typeSize[of]))
+		scale(typeSize[of])
 		if pair {
 			instruction(iLoad64, 1, base, distance+8)
 			instruction(iAdd, 0, 1, 0)
@@ -886,7 +855,7 @@ func hasColon() bool { // a[i:j] and not a[i]
 		return true
 	}
 	for i := at; i < length; i++ {
-		c := int(source[i])
+		c := source[i]
 		if c == '[' || c == '(' {
 			depth++
 		}
@@ -905,7 +874,7 @@ func hasColon() bool { // a[i:j] and not a[i]
 
 func section() { // [low:high] behind an array, a slice or a string: a pair
 	t := xType
-	of := int(typeElement[t])
+	of := typeElement[t]
 	if isPairType(t) {
 		toValue()
 	} else {
@@ -918,7 +887,7 @@ func section() { // [low:high] behind an array, a slice or a string: a pair
 		if xDistance != 0 {
 			instruction(iAddNumber, 0, 0, xDistance)
 		}
-		instruction(iSet, 2, 0, int(typeCount[t]))
+		instruction(iSet, 2, 0, typeCount[t])
 		t = newType(tSlice, of, 0, 16)
 	}
 	instruction(iPush, 0, 0, 0)
@@ -950,7 +919,7 @@ func section() { // [low:high] behind an array, a slice or a string: a pair
 	instruction(iSubtract, 2, 3, 0)
 	instruction(iCopy, 0, 3, 0)
 	if t != tString {
-		scale(int(typeSize[of]))
+		scale(typeSize[of])
 	}
 	instruction(iPop, 1, 0, 0)
 	instruction(iAdd, 0, 1, 0)
@@ -961,21 +930,21 @@ func field() {
 	if !xPlace || typeKind[xType] != tStruct {
 		fail("no struct")
 	}
-	f := int(typeField[xType])
-	for f != 0 && int(symName[f]) != value {
-		f = int(symNext[f])
+	f := typeField[xType]
+	for f != 0 && symName[f] != value {
+		f = symNext[f]
 	}
 	if f == 0 {
 		fail("unknown field")
 	}
 	next()
-	xType = int(symType[f])
-	xDistance += int(symPlace[f])
+	xType = symType[f]
+	xDistance += symPlace[f]
 }
 
 func call(s int) {
-	name := int(symName[s])
-	argument := int(symNext[s])
+	name := symName[s]
+	argument := symNext[s]
 	bytes := 0
 	for !take(')') {
 		if argument == 0 {
@@ -983,14 +952,14 @@ func call(s int) {
 		}
 		expression()
 		toValue()
-		assignable(int(symType[argument]))
+		assignable(symType[argument])
 		instruction(iPush, 0, 0, 0)
 		bytes += 8
 		if isPairType(xType) {
 			instruction(iPush, 2, 0, 0)
 			bytes += 8
 		}
-		argument = int(symNext[argument])
+		argument = symNext[argument]
 		if !is(')') {
 			expect(',')
 		}
@@ -1007,7 +976,7 @@ func call(s int) {
 		outHex(bytes)
 		put_byte(10)
 	}
-	valueOf(int(symType[s]))
+	valueOf(symType[s])
 }
 
 func assignable(t int) { // the value of the expression to a variable of this type
@@ -1039,23 +1008,22 @@ func conversion(t int) {
 }
 
 func named(name int) {
-	s := int(nameSymbol[name])
+	s := nameSymbol[name]
 	if s == 0 {
 		fail("unknown name")
 	}
-	switch symClass[s] {
-	case aConstant:
-		instruction(iSet, 0, 0, int(symPlace[s]))
+	if symClass[s] == aConstant {
+		instruction(iSet, 0, 0, symPlace[s])
 		valueOf(tUntyped)
-	case aFunction:
+	} else if symClass[s] == aFunction {
 		expect('(')
 		call(s)
-	case aType:
+	} else if symClass[s] == aType {
 		fail("a type has no value")
-	default:
+	} else {
 		xPlace = true
-		xType = int(symType[s])
-		xDistance = int(symPlace[s])
+		xType = symType[s]
+		xDistance = symPlace[s]
 		xBase = 7
 		if symClass[s] == aGlobal {
 			xBase = 6
@@ -1069,8 +1037,8 @@ func primary() {
 		next()
 		valueOf(tUntyped)
 	} else if kind == tokenText {
-		textFirst[texts] = int32(value)
-		textSize[texts] = int32(textLength)
+		textFirst[texts] = value
+		textSize[texts] = textLength
 		instruction(iAddress, 0, 0, texts)
 		instruction(iSet, 2, 0, textLength)
 		texts++
@@ -1085,19 +1053,18 @@ func primary() {
 	} else {
 		word := value
 		next()
-		switch word {
-		case wTrue, wFalse:
+		if word == wTrue || word == wFalse {
 			instruction(iSet, 0, 0, wFalse-word)
 			valueOf(tBool)
-		case wInt:
+		} else if word == wInt {
 			conversion(tInt)
-		case wInt32:
+		} else if word == wInt32 {
 			conversion(tInt32)
-		case wByte:
+		} else if word == wByte {
 			conversion(tByte)
-		case wLen:
+		} else if word == wLen {
 			lengthOf()
-		default:
+		} else {
 			named(word)
 		}
 	}
@@ -1119,7 +1086,7 @@ func lengthOf() {
 	expect('(')
 	expression()
 	if typeKind[xType] == tArray {
-		instruction(iSet, 0, 0, int(typeCount[xType]))
+		instruction(iSet, 0, 0, typeCount[xType])
 	} else {
 		if !isPairType(xType) {
 			fail("no length")
@@ -1185,36 +1152,35 @@ func level() int { // of the operator that stands here, 0 if there is none
 
 func operator() int {
 	op := iGreaterEqual
-	switch kind - 256 {
-	case '*':
+	if is('*') {
 		op = iMultiply
-	case '/':
+	} else if is('/') {
 		op = iDivide
-	case '%':
+	} else if is('%') {
 		op = iRemainder
-	case '&':
+	} else if is('&') {
 		op = iAnd
-	case '+':
+	} else if is('+') {
 		op = iAdd
-	case '-':
+	} else if is('-') {
 		op = iSubtract
-	case '|':
+	} else if is('|') {
 		op = iOr
-	case '^':
+	} else if is('^') {
 		op = iXor
-	case '<':
+	} else if is('<') {
 		op = iLess
-	case '>':
+	} else if is('>') {
 		op = iGreater
-	case '<' + 256*'<':
+	} else if isTwo('<', '<') {
 		op = iLeft
-	case '>' + 256*'>':
+	} else if isTwo('>', '>') {
 		op = iRight
-	case '<' + 256*'=':
+	} else if isTwo('<', '=') {
 		op = iLessEqual
-	case '=' + 256*'=':
+	} else if isTwo('=', '=') {
 		op = iEqual
-	case '!' + 256*'=':
+	} else if isTwo('!', '=') {
 		op = iNotEqual
 	}
 	next()
@@ -1274,7 +1240,25 @@ func operate(op int, left int) { // left was pushed, the right value stands in t
 			put_byte(10)
 		}
 	}
+	if op == iLeft || op == iRight {
+		last := waiting - 1
+		if wOp[last] != iSet || wN[last] < 0 || wN[last] > 63 {
+			instruction(iSet, 2, 0, 64)
+			jumpOutside(1, 2)
+		}
+	}
+	if op == iRight { // it fills with zeros, so a negative number is inverted before and after
+		instruction(iCopy, 3, 0, 0)
+		instruction(iSet, 2, 0, 63)
+		instruction(iRight, 3, 2, 0)
+		instruction(iSet, 2, 0, 0)
+		instruction(iSubtract, 2, 3, 0)
+		instruction(iXor, 0, 2, 0)
+	}
 	instruction(op, 0, 1, 0)
+	if op == iRight {
+		instruction(iXor, 0, 2, 0)
+	}
 	if comparison {
 		t = tBool
 	}
@@ -1308,9 +1292,9 @@ func expression() {
 
 func newVariable(name int, t int) int { // with the value 0
 	s := newSymbol(name, aLocal, t)
-	size := int(typeSize[t])
+	size := typeSize[t]
 	frame = (frame + size + 7) / 8 * 8
-	symPlace[s] = int32(0 - frame)
+	symPlace[s] = 0 - frame
 	if frame > 1000000 {
 		fail("too many bytes of local variables")
 	}
@@ -1318,16 +1302,16 @@ func newVariable(name int, t int) int { // with the value 0
 }
 
 func clear(s int) {
-	size := int(typeSize[symType[s]])
+	size := typeSize[symType[s]]
 	if size <= 8 {
 		instruction(iSet, 0, 0, 0)
-		instruction(iStore64, 0, 7, int(symPlace[s]))
+		instruction(iStore64, 0, 7, symPlace[s])
 		return
 	}
 	top := newLabel()
 	behind := newLabel()
 	instruction(iCopy, 0, 7, 0)
-	instruction(iAddNumber, 0, 0, int(symPlace[s]))
+	instruction(iAddNumber, 0, 0, symPlace[s])
 	instruction(iSet, 1, 0, (size+7)/8)
 	instruction(iSet, 2, 0, 0)
 	putLabel(top)
@@ -1336,7 +1320,7 @@ func clear(s int) {
 	put_byte(10)
 	instruction(iStore64, 2, 0, 0)
 	instruction(iAddNumber, 0, 0, 8)
-	instruction(iAddNumber, 1, 0, 4294967295)
+	instruction(iAddNumber, 1, 0, 0-1)
 	jump(top)
 	putLabel(behind)
 }
@@ -1353,9 +1337,9 @@ func localVariables() { // var a, b int
 		fail("strings and slices exist only as arguments")
 	}
 	for s := first; s <= end; s++ {
-		frame = (frame + int(typeSize[t]) + 7) / 8 * 8
-		symPlace[s] = int32(0 - frame)
-		symType[s] = int32(t)
+		frame = (frame + typeSize[t] + 7) / 8 * 8
+		symPlace[s] = 0 - frame
+		symType[s] = t
 		clear(s)
 	}
 	if frame > 1000000 {
@@ -1364,12 +1348,11 @@ func localVariables() { // var a, b int
 }
 
 func store(t int, base int, distance int) {
-	switch t {
-	case tByte, tBool:
+	if t == tByte || t == tBool {
 		instruction(iStore8, 0, base, distance)
-	case tInt32:
+	} else if t == tInt32 {
 		instruction(iStore32, 0, base, distance)
-	default:
+	} else {
 		instruction(iStore64, 0, base, distance)
 	}
 }
@@ -1420,7 +1403,7 @@ func newValue(name int) { // name := expression
 		fail("in this subset a new variable has a single value")
 	}
 	s := newVariable(name, t)
-	store(t, 7, int(symPlace[s]))
+	store(t, 7, symPlace[s])
 }
 
 func simpleStatement() {
@@ -1609,25 +1592,27 @@ func switchStatement() bool { // the value stands in the frame
 
 func caseValues(slot int, t int, nextCase int) {
 	body := newLabel()
-	for {
-		next()
-		expression()
-		toValue()
-		instruction(iPush, 0, 0, 0)
-		left := xType
-		instruction(iLoad64, 0, 7, slot)
-		valueOf(t)
-		operate(iEqual, left)
-		if !is(',') {
-			break
-		}
+	caseValue(slot, t)
+	for is(',') {
 		other := newLabel()
 		jumpIfZero(other)
 		jump(body)
 		putLabel(other)
+		caseValue(slot, t)
 	}
 	jumpIfZero(nextCase)
 	putLabel(body)
+}
+
+func caseValue(slot int, t int) { // behind case or a comma
+	next()
+	expression()
+	toValue()
+	instruction(iPush, 0, 0, 0)
+	left := xType
+	instruction(iLoad64, 0, 7, slot)
+	valueOf(t)
+	operate(iEqual, left)
 }
 
 func returnStatement() {
@@ -1645,31 +1630,30 @@ func statement() bool { // true if what stands behind it is never reached
 		word = value
 	}
 	ended := false
-	switch word {
-	case wVar:
+	if word == wVar {
 		next()
 		localVariables()
-	case wIf:
+	} else if word == wIf {
 		next()
 		ended = ifStatement()
-	case wFor:
+	} else if word == wFor {
 		next()
 		ended = forStatement()
-	case wSwitch:
+	} else if word == wSwitch {
 		next()
 		ended = switchStatement()
-	case wBreak:
+	} else if word == wBreak {
 		next()
 		hasBreak = true
 		jump(breakLabel)
-	case wContinue:
+	} else if word == wContinue {
 		next()
 		jump(continueLabel)
-	case wReturn:
+	} else if word == wReturn {
 		next()
 		returnStatement()
 		ended = true
-	default:
+	} else {
 		if is('{') {
 			ended = block()
 		} else {
@@ -1686,8 +1670,8 @@ func statement() bool { // true if what stands behind it is never reached
 
 func writeChecks() {
 	for i := 0; i < checks; i++ {
-		putLabel(int(checkLabel[i]))
-		instruction(iSet, 3, 0, int(checkLine[i]))
+		putLabel(checkLabel[i])
+		instruction(iSet, 3, 0, checkLine[i])
 		flush()
 		out("call x_outside\n")
 	}
@@ -1699,8 +1683,8 @@ func writeTexts(first int) {
 		out(":d")
 		outHex(i)
 		put_byte(10)
-		for j := 0; j < int(textSize[i]); j++ {
-			c := int(text[int(textFirst[i])+j])
+		for j := 0; j < textSize[i]; j++ {
+			c := text[textFirst[i]+j]
 			outDigit(c >> 4)
 			outDigit(c & 15)
 			put_byte(' ')
@@ -1720,8 +1704,8 @@ func signature(function int, class int) { // the arguments become symbols of thi
 		if !isPairType(t) && !isScalar(t) {
 			fail("an array is passed as a slice")
 		}
-		symType[s] = int32(t)
-		symNext[last] = int32(s)
+		symType[s] = t
+		symNext[last] = s
 		last = s
 		words++
 		if isPairType(t) {
@@ -1733,10 +1717,10 @@ func signature(function int, class int) { // the arguments become symbols of thi
 	}
 	for s := first; s <= symbols; s++ { // the last word stands at t7 + 16
 		words--
-		if isPairType(int(symType[s])) {
+		if isPairType(symType[s]) {
 			words--
 		}
-		symPlace[s] = int32(16 + 8*words)
+		symPlace[s] = 16 + 8*words
 	}
 	symType[function] = 0
 	if !is('{') {
@@ -1744,19 +1728,19 @@ func signature(function int, class int) { // the arguments become symbols of thi
 		if !isScalar(t) {
 			fail("in this subset a result is a single value")
 		}
-		symType[function] = int32(t)
+		symType[function] = t
 	}
 }
 
 func functionBody(s int) {
-	at = int(symPlace[s])
-	line = int(symBefore[s])
+	at = symPlace[s]
+	line = symBefore[s]
 	kind = '{' + 256
 	next()
 	count := symbols
 	arguments := newSymbol(0, aField, 0)
 	signature(arguments, aLocal)
-	resultType = int(symType[arguments])
+	resultType = symType[arguments]
 	frame = 0
 	firstText := texts
 	body := newLabel()
@@ -1768,7 +1752,7 @@ func functionBody(s int) {
 	}
 	putLabel(returnLabel)
 	out("stack_from t7\npop t7\nreturn\n:")
-	outName(int(symName[s]))
+	outName(symName[s])
 	out("\npush t7\nstack_to t7\nreserve ")
 	outHex(frame)
 	put_byte(10)
@@ -1783,7 +1767,7 @@ func constants() { // const NAME = value or const ( ... ) with iota
 		name := takeName()
 		expect('=')
 		s := newSymbol(name, aConstant, tUntyped)
-		symPlace[s] = int32(constant())
+		symPlace[s] = constant()
 		return
 	}
 	i := 0
@@ -1795,13 +1779,13 @@ func constants() { // const NAME = value or const ( ... ) with iota
 			if counting {
 				next()
 			} else {
-				symPlace[s] = int32(constant())
+				symPlace[s] = constant()
 			}
 		} else if !counting {
 			fail("value expected")
 		}
 		if counting {
-			symPlace[s] = int32(i)
+			symPlace[s] = i
 		}
 		i++
 		expect(';')
@@ -1820,26 +1804,21 @@ func globalVariables() {
 	}
 	for s := first; s <= end; s++ {
 		globals = aligned(globals, t)
-		symType[s] = int32(t)
-		symPlace[s] = int32(globals)
-		globals += int(typeSize[t])
+		symType[s] = t
+		symPlace[s] = globals
+		globals += typeSize[t]
 	}
 }
 
 func skipBlock() {
-	depth := 0
-	for {
+	depth := 1
+	expect('{')
+	for depth > 0 {
 		if is('{') {
 			depth++
-		}
-		if is('}') {
+		} else if is('}') {
 			depth--
-			if depth == 0 {
-				next()
-				return
-			}
-		}
-		if kind == tokenEnd {
+		} else if kind == tokenEnd {
 			fail("} expected")
 		}
 		next()
@@ -1849,8 +1828,8 @@ func skipBlock() {
 func function() { // only the arguments. The bodies follow when all functions are known
 	name := takeName()
 	s := newSymbol(name, aFunction, 0)
-	symPlace[s] = int32(at - 1)
-	symBefore[s] = int32(line)
+	symPlace[s] = at - 1
+	symBefore[s] = line
 	signature(s, aField)
 	usedTexts := textBytes
 	skipBlock()
@@ -1863,19 +1842,18 @@ func declaration() {
 		word = value
 	}
 	next()
-	switch word {
-	case wPackage:
+	if word == wPackage {
 		next()
-	case wConst:
+	} else if word == wConst {
 		constants()
-	case wVar:
+	} else if word == wVar {
 		globalVariables()
-	case wType:
+	} else if word == wType {
 		s := newSymbol(takeName(), aType, 0)
-		symType[s] = int32(readType())
-	case wFunc:
+		symType[s] = readType()
+	} else if word == wFunc {
 		function()
-	default:
+	} else {
 		fail("declaration expected")
 	}
 	expect(';')
@@ -1885,8 +1863,8 @@ func enterWords(s string) { // in the order of the constants, a blank behind eac
 	place := maxSource - 300
 	first := place
 	for i := 0; i < len(s); i++ {
-		source[place] = s[i]
-		if s[i] == ' ' {
+		source[place] = int(s[i])
+		if int(s[i]) == ' ' {
 			findName(first, place-first)
 			first = place + 1
 		}
@@ -1897,20 +1875,20 @@ func enterWords(s string) { // in the order of the constants, a blank behind eac
 func outsideFunction(s string, arguments int, result int) { // of the host
 	place := maxSource - 150 + 20*symbols
 	for i := 0; i < len(s); i++ {
-		source[place+i] = s[i]
+		source[place+i] = int(s[i])
 	}
 	f := newSymbol(findName(place, len(s)), aFunction, result)
 	if arguments == 1 {
-		symNext[f] = int32(newSymbol(0, aField, tInt))
+		symNext[f] = newSymbol(0, aField, tInt)
 	}
-	symPlace[f] = -1
+	symPlace[f] = 0 - 1
 }
 
 func main() {
 	c := get_byte()
 	for c >= 0 {
 		limit(length, maxSource-400)
-		source[length] = byte(c)
+		source[length] = c
 		length++
 		c = get_byte()
 	}

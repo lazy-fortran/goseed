@@ -1,0 +1,75 @@
+before return
+sum 22
+difference 12
+product 85
+quotient 3
+remainder 2
+and 1
+left 136
+right 8
+false
+true
+false
+false
+true
+true
+sum -12
+difference -22
+product -85
+quotient -3
+remainder -2
+and 5
+left -136
+right -9
+false
+true
+true
+true
+false
+false
+sum 10
+difference 0
+product 25
+quotient 1
+remainder 0
+and 5
+left 40
+right 2
+true
+false
+false
+true
+false
+true
+precedence 11
+parentheses -26
+left to right 89
+true
+iota 12
+constants 12
+sum of the table 18
+index in an index 7
+false
+true
+changed 1110
+large 1099511627777
+wraps -9223372036854775803
+false
+true
+calls 2
+true
+false
+arguments 3433
+arguments 1
+arguments 1
+place 6
+no place -1
+"quotes" and \ // no comment
+'\
+hidden 0
+hidden 1
+not hidden 10
+scope 1
+false
+input
+~

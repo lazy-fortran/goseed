@@ -85,5 +85,13 @@ func main() {
 	}
 	put_number(3000000000 * 3)
 	put_byte('\n')
+	small := -17
+	for i := 0; i < 7; i += 3 {
+		put_number(small >> i)
+		put_number(small << i)
+		put_number(1000 >> i)
+	}
+	put_number(small >> 1)
+	put_byte('\n')
 	stop(0)
 }

@@ -1,7 +1,8 @@
-# Fetches fortseed at a fixed commit and uses its rules. Until G1 exists, the Go compiler builds G2 first.
+# Fetches fortseed at a fixed commit and uses its rules. G2 is built from the seed. The Go compiler builds it for comparison only.
 #   make -j4 test                 ARCH=riscv64 or ARCH=aarch64 for another processor, with qemu-user
 FORTSEED_COMMIT := c2cfd43db20edcba1e8fe5a0580dbc90c56f3039
 FORTSEED ?= build/fortseed-$(FORTSEED_COMMIT)
+FIRST := g1
 STAGE := g2
 SOURCES := g2.go
 SUFFIX := go
