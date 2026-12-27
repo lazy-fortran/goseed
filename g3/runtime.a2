@@ -1,0 +1,363 @@
+! What a program translated by G3 needs besides itself. The global variables stand at t6, first those of this file:
+! 0 table of the operations, 8 next free byte of the memory, 10 its end, 18 the frame of the last function with defer,
+! 20 the frame to which a panic goes, 28 the function that reports a panic, 30 the frame whose panic was recovered
+:x_start                      ! t0 = table, t1 = bytes of the global variables
+copy t4 t0
+load64 t2 t0 18
+copy t0 t1
+call_address t2
+copy t6 t0
+store64 t4 t6 0
+return
+:x_stop                       ! t0 = status
+load64 t1 t6 0
+load64 t1 t1 20
+call_address t1
+:x_new                        ! t0 bytes of zeros, their address in t0. Memory is never given back
+add_number t0 8
+set t1 fffffffffffffff8
+and t0 t1
+set t1 40000
+jump_less t1 t0 x_new_large
+:x_new_again
+load64 t1 t6 8
+load64 t2 t6 10
+copy t3 t1
+add t3 t0
+jump_less t2 t3 x_new_part
+store64 t3 t6 8
+copy t0 t1
+return
+:f_rawSpace                   ! (bytes) address
+load64 t0 t5 0
+call x_new
+store64 t0 t5 8
+return
+:x_new_part
+push t0
+set t0 400000
+call x_new_large
+store64 t0 t6 8
+add_number t0 400000
+store64 t0 t6 10
+pop t0
+jump x_new_again
+:x_new_large
+load64 t1 t6 0
+load64 t1 t1 18
+call_address t1
+return
+:x_copy                       ! t2 bytes from t0 to t1
+set t4 8
+:x_copy_8
+jump_less t2 t4 x_copy_1
+load64 t3 t0 0
+store64 t3 t1 0
+add_number t0 8
+add_number t1 8
+add_number t2 fffffff8
+jump x_copy_8
+:x_copy_1
+jump_is t2 0 x_copied
+load8 t3 t0 0
+store8 t3 t1 0
+add_number t0 1
+add_number t1 1
+add_number t2 ffffffff
+jump x_copy_1
+:x_copied
+return
+:f_move                       ! (to, from, bytes), which may overlap
+load64 t1 t5 0
+load64 t0 t5 8
+load64 t2 t5 10
+jump_less_equal t1 t0 x_copy
+copy t3 t0
+add t3 t2
+jump_less_equal t3 t1 x_copy
+add t0 t2
+add t1 t2
+set t4 8
+:x_move_8
+jump_less t2 t4 x_move_1
+add_number t0 fffffff8
+add_number t1 fffffff8
+load64 t3 t0 0
+store64 t3 t1 0
+add_number t2 fffffff8
+jump x_move_8
+:x_move_1
+jump_is t2 0 x_copied
+add_number t0 ffffffff
+add_number t1 ffffffff
+load8 t3 t0 0
+store8 t3 t1 0
+add_number t2 ffffffff
+jump x_move_1
+:x_clear                      ! t2 bytes from t1 on
+set t3 0
+set t4 8
+:x_clear_8
+jump_less t2 t4 x_clear_1
+store64 t3 t1 0
+add_number t1 8
+add_number t2 fffffff8
+jump x_clear_8
+:x_clear_1
+jump_is t2 0 x_copied
+store8 t3 t1 0
+add_number t1 1
+add_number t2 ffffffff
+jump x_clear_1
+:x_shift_left                 ! t0 by t1, which may be 64 or more
+jump_outside_number t1 40 x_shift_all
+shift_left t0 t1
+return
+:x_shift_right
+jump_outside_number t1 40 x_shift_all
+shift_right t0 t1
+return
+:x_shift_all
+set t0 0
+return
+:x_shift_right_signed
+jump_outside_number t1 40 x_shift_sign
+shift_right_signed t0 t1
+return
+:x_shift_sign
+set t1 3f
+shift_right_signed t0 t1
+return
+:x_divide                     ! by -1 apart, since the smallest number has no opposite
+jump_is t1 ffffffff x_divide_opposite
+divide t0 t1
+return
+:x_divide_opposite
+copy t1 t0
+set t0 0
+subtract t0 t1
+return
+:x_remainder
+jump_is t1 ffffffff x_shift_all
+remainder t0 t1
+return
+:x_section                    ! t3: address, length, capacity, low, high, most, size. The first three become the section
+load64 t0 t3 18
+load64 t1 t3 20
+jump_less_equal t0 t1 x_section_high
+jump x_shift_all
+:x_section_high
+load64 t2 t3 28
+jump_less_equal t1 t2 x_section_most
+jump x_shift_all
+:x_section_most
+load64 t4 t3 10
+jump_less_equal t2 t4 x_section_low
+jump x_shift_all
+:x_section_low
+set t4 0
+jump_less_equal t4 t0 x_section_good
+jump x_shift_all
+:x_section_good
+subtract t1 t0
+store64 t1 t3 8
+subtract t2 t0
+store64 t2 t3 10
+jump_is t2 0 x_section_empty
+load64 t1 t3 30
+multiply t0 t1
+load64 t1 t3 0
+add t0 t1
+store64 t0 t3 0
+:x_section_empty
+set t0 1
+return
+:x_method                     ! t0 = type, t1 = number of the method. Its code in t0
+jump_is t0 0 x_no_method
+load32 t2 t0 24
+add_number t0 30
+:x_method_next
+jump_is t2 0 x_no_method
+load32 t3 t0 0
+jump_equal t3 t1 x_method_found
+add_number t0 8
+add_number t2 ffffffff
+jump x_method_next
+:x_method_found
+load32 t1 t0 4
+add_number t0 8
+add t0 t1
+return
+:x_no_method
+set t0 4
+set t1 0
+address t2 x_no_file
+:x_check                      ! a failed check: t0 = its kind, t1 = line, t2 = name of the file
+push t0
+push t1
+copy t0 t2
+call x_message
+address t0 x_colon
+call x_message
+pop t0
+call x_number
+address t0 x_colon
+call x_message
+pop t0
+set t1 20
+multiply t0 t1
+address t1 x_checks
+add t0 t1
+call x_message
+address t0 x_line_end
+call x_message
+set t0 2
+jump x_stop
+:x_message                    ! t0 = text up to a byte 0
+copy t3 t0
+:x_message_next
+load8 t0 t3 0
+jump_is t0 0 x_copied
+load64 t1 t6 0
+load64 t1 t1 10
+call_address t1
+add_number t3 1
+jump x_message_next
+:x_number                     ! t0 in decimal
+copy t3 t0
+set t1 a
+divide t0 t1
+remainder t3 t1
+push t3
+jump_is t0 0 x_last_digit
+call x_number
+:x_last_digit
+pop t0
+add_number t0 30
+load64 t1 t6 0
+load64 t1 t1 10
+call_address t1
+return
+! defer. In the frame: -18 list of the calls, -20 frame with defer before this one, -28 end of the function
+:x_enter                      ! t0 = end of the function
+store64 t0 t7 ffffffd8
+set t1 0
+store64 t1 t7 ffffffe8
+load64 t1 t6 18
+store64 t1 t7 ffffffe0
+store64 t7 t6 18
+return
+:x_defer                      ! t0 = code, t4 = function value, t1 = arguments, t2 = their bytes. An entry: next, code, value, 0, arguments
+push t0
+push t1
+push t2
+copy t0 t2
+add_number t0 20
+call x_new
+pop t2
+pop t1
+pop t3
+store64 t3 t0 8
+store64 t4 t0 10
+load64 t3 t7 ffffffe8
+store64 t3 t0 0
+store64 t0 t7 ffffffe8
+copy t3 t0
+add_number t3 20
+copy t0 t1
+copy t1 t3
+jump x_copy
+:x_run_deferred
+load64 t0 t7 ffffffe8
+jump_is t0 0 x_deferred
+load64 t1 t0 0
+store64 t1 t7 ffffffe8
+load64 t1 t6 20
+push t1
+load64 t4 t0 10
+copy t5 t0
+add_number t5 20
+load64 t0 t0 8
+call_address t0
+pop t1
+jump_not_equal t1 t7 x_run_deferred
+load64 t2 t6 30               ! this frame has a panic. It goes on unless the function recovered it
+set t0 0
+store64 t0 t6 30
+jump_equal t2 t7 x_run_deferred
+store64 t1 t6 20
+jump x_run_deferred
+:x_deferred
+load64 t0 t7 ffffffe0
+load64 t1 t6 20
+jump_equal t1 t7 x_unwind
+store64 t0 t6 18
+return
+:f_unwind                     ! (function that reports the panic if nothing recovers it)
+load64 t0 t5 0
+store64 t0 t6 28
+load64 t0 t6 18
+:x_unwind                     ! t0 = frame
+store64 t0 t6 18
+store64 t0 t6 20
+jump_is t0 0 x_report
+copy t7 t0
+load64 t0 t7 ffffffd8
+jump_address t0
+:x_report
+load64 t4 t6 28
+load64 t0 t4 0
+call_address t0
+:f_isRecovering               ! the caller of the caller is a deferred function, and its frame has a panic, which ends
+load64 t0 t7 0
+load64 t0 t0 0
+load64 t1 t6 20
+set t2 0
+jump_is t1 0 x_no_panic
+jump_not_equal t0 t1 x_no_panic
+store64 t1 t6 30
+store64 t2 t6 20
+set t2 1
+:x_no_panic
+store8 t2 t5 0
+return
+! The operations for Go
+:f_get_byte
+load64 t1 t6 0
+load64 t1 t1 0
+call_address t1
+store64 t0 t5 0
+return
+:f_put_byte
+load64 t0 t5 0
+load64 t1 t6 0
+load64 t1 t1 8
+call_address t1
+return
+:f_put_error_byte
+load64 t0 t5 0
+load64 t1 t6 0
+load64 t1 t1 10
+call_address t1
+return
+:f_stop
+load64 t0 t5 0
+jump x_stop
+:x_checks
+"index outside"
+zeros 13
+"section outside"
+zeros 11
+"division by zero"
+zeros 10
+"interface of another type"
+zeros 7
+"method of nil"
+zeros 13
+:x_colon
+": "
+00
+:x_line_end
+0a 00
+:x_no_file
+00
