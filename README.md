@@ -68,3 +68,13 @@ Rules that all languages share: [fortseed](https://github.com/lazy-fortran/forts
 Licensed under [MIT](LICENSE-MIT) or [BSD with 3 clauses](LICENSE-BSD), the licence of Go, as you like (`MIT OR BSD-3-Clause`).
 
 Go is a trademark of Google. This project is independent of the owner and not endorsed by it.
+
+## No warranty, no liability
+
+This applies whichever licence you choose, and in addition to its own terms:
+
+- Everything here is provided free of charge and as it is, without warranty of any kind, whether express or implied. That includes fitness for a purpose, freedom from errors, security and the rights of others.
+- As far as the law permits, the authors and contributors are not liable for any damage, direct or indirect, that arises from this software, from its use, from programs made with it, or from the fact that it
+  cannot be used. That includes lost data, lost profit, interrupted work, damaged devices and gaps in security.
+- Nobody is obliged to give support, corrections or updates.
+- You use it at your own risk and check yourself whether it suits your purpose. It is not made for uses where an error could endanger people, property or the environment.
