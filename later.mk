@@ -16,6 +16,7 @@ $L/1.5.4/built: $(GO)/bin/go
 	cp $(GO)/src/runtime/textflag.h $(GO)/src/runtime/funcdata.h $(@D)/go/pkg/include
 	cp $(patsubst %,$(GO)/bin/%,compile asm link pack) $(@D)/go/pkg/tool/linux_amd64
 	cp $< $(@D)/go/bin
+	chmod +x $(@D)/go/bin/go $(@D)/go/pkg/tool/linux_amd64/*
 	touch $@
 
 # $(1) = name, $(2) = version, $(3) = the one that builds it, $(4) = settings
