@@ -65,7 +65,7 @@ Go compiler. That one has to write the same bytes, so a hidden error in one of t
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them).
 
-Licensed under [MIT](LICENSE-MIT) or [BSD with 3 clauses](LICENSE-BSD), the licence of Go, as you like (`MIT OR BSD-3-Clause`).
+Licensed under [MIT](LICENSE-MIT) or [BSD with 3 clauses](LICENSE-BSD), the licence of Go, as you like (`MIT OR BSD-3-Clause`). MIT applies unless you choose the other one.
 
 Go is a trademark of Google. This project is independent of the owner and not endorsed by it.
 
