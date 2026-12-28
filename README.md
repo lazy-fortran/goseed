@@ -13,6 +13,8 @@ A Go compiler that builds itself from a few bytes and then the official Go 1.27.
 
 The usual path starts with Go 1.4, which is written in C. The [conditions of the Go project](https://go.dev/doc/install/source): 1.5 to 1.19 need Go 1.4 or newer, 1.20 needs 1.17, 1.22 needs 1.20, later versions need the even one two before.
 
+The archives of Go also hold translated C and C++, files `.syso` for the race detector and for BoringCrypto. The build does not use them, and neither do programs, unless you ask for them with `-race` or `GOEXPERIMENT=boringcrypto`.
+
 ## G1
 
 It knows only what `g2.go` uses: `int`, `bool` and `string`, constants, arrays of `int` outside of functions, functions with at most one result, `if`, `for`, `return` and the short assignments. A string is an argument or a
