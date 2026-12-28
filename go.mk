@@ -9,7 +9,7 @@ all: $(patsubst %,$(GO)/bin/%,compile asm link pack go)
 define use =
 @mkdir -p $(@D)
 @printf '%s' 'PWD=$(if $(filter link,$(1)),/tmp/workdir/go/src,/usr/local/go) $(1) $(2)' > $@.arguments
-@tar --format=ustar -cf $@.input -C $(@D) $(@F).arguments -C $(abspath $(GO)) $(3)
+@$(TAR) -cf $@.input -C $(GO) $(@:$(GO)/%=%).arguments $(3)
 $(RUN) $P/$(1) < $@.input > $@.output
 @tar -xf $@.output -C $(GO) $(4)
 @rm $@.input $@.output $@.arguments

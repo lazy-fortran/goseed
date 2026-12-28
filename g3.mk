@@ -37,16 +37,22 @@ $P/library: $(GO)/VERSION $(shell find library -name '*.go')
 	cd $@ && rm -r runtime reflect os syscall sync go/doc time/sleep.go time/tick.go time/sys_* time/zoneinfo_*
 	cp -r library/. $@
 
-# $(1) = folder of the program $@, $(2) = where it stands
+# GNU tar has to be told the usual format. BusyBox knows no other one, and only one folder with -C
+export TAR := tar $(if $(findstring GNU,$(shell tar --version 2> /dev/null)),--format=ustar)
+
+# $(1) = folder of the program $@, $(2) = where it stands beside $@, empty for a part of the library. The library is there too
 define program =
 @printf '%s' '-I library -D linux -D math_big_pure_go $(1)' > $@.commands
-tar --format=ustar -chf $@.tar -C $(@D) $(@F).commands -C $(abspath $P) library $(if $(2),-C $(abspath $(@D)) $(2))
+$(TAR) -chf $@.tar -C $(@D) $(@F).commands library $(2)
 $(RUN) $(B)/g3 < $@.tar > $@.a2
 cat $@.a2 g3/runtime.a2 | $(RUN) $(S)/a2 > $@.new && mv $@.new $@
 @rm $@.tar
 endef
 
-$(T3)/%.program: tests/g3/%.go $(B)/g3 g3/runtime.a2 $P/library
+$(T3)/library: $P/library
+	@mkdir -p $(@D)
+	ln -sfn $(abspath $<) $@
+$(T3)/%.program: tests/g3/%.go $(B)/g3 g3/runtime.a2 $(T3)/library
 	@mkdir -p $@.folder && ln -sf $(abspath $<) $@.folder
 	$(call program,$(@F).folder,$(@F).folder)
 $(T3)/%.passed: $(T3)/%.program tests/g3/%.expected
@@ -75,9 +81,9 @@ $P/plan: tools/plan.go $(B)/g3 g3/runtime.a2 $P/library
 	@mkdir -p $@.folder && ln -sf $(abspath $<) $@.folder
 	$(call program,plan.folder,plan.folder)
 $(GO)/rules.mk: $P/plan
-	printf '%s' 'VERSION=go1.5.4 plan compile asm link pack go' > $P/plan.arguments
-	cd $(GO) && find src -name '*.go' ! -path '*/testdata/*' -o -name '*.[hs]' > $(abspath $P)/plan.files
-	tar --format=ustar -cf $P/plan.input -C $P plan.arguments -C $(abspath $(GO)) -T $(abspath $P)/plan.files
+	printf '%s' 'VERSION=go1.5.4 plan compile asm link pack go' > $(GO)/plan.arguments
+	cd $(GO) && { echo plan.arguments; find src -name '*.go' ! -path '*/testdata/*' -o -name '*.[hs]'; } > $(abspath $P)/plan.files
+	$(TAR) -cf $P/plan.input -C $(GO) -T $(abspath $P)/plan.files
 	$(RUN) $< < $P/plan.input > $P/plan.output
 	tar -xf $P/plan.output -C $(GO)
 	cp $(GO)/src/cmd/internal/obj/zbootstrap.go $P/library/cmd/internal/obj/

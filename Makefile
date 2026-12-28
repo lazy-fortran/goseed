@@ -21,7 +21,7 @@ build/host: g2.go host.go
 include g3.mk
 
 # One file with all sources of this repository and of fortseed, texts only
-RELEASE := 1.0.1
+RELEASE := 1.0.2
 .PHONY: archive
 archive: $(FORTSEED)/stage.mk
 	tar --format=ustar --mode='u=rwX,go=rX' --exclude=.git --exclude=.github --exclude=.gitignore --exclude=$(FORTSEED)/build --sort=name \
