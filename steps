@@ -1,0 +1,12 @@
+! G1 to G3 inside FortOS, by its program for lists of steps, after the list of fortseed. The Makefile does the same on Linux
+translate g1.a2 f0 fortseed/first_stage.f90 fortseed/small_language.f90 g1.f90
+translate bin/g1 a2 g1.a2 fortseed/f0_runtime.a2 fortseed/runtime.a2
+translate g2.a2 g1 g2.go
+translate bin/g2 a2 g2.a2 fortseed/runtime.a2
+translate g2.a2 g2 g2.go
+translate bin/g2 a2 g2.a2 fortseed/runtime.a2
+set g3 g3/text.go g3/constants.go g3/types.go g3/output.go g3/operands.go g3/operators.go g3/expressions.go g3/calls.go g3/statements.go g3/declarations.go g3/main.go
+translate g3.a2 g2 $g3
+translate bin/g3 a2 g3.a2 fortseed/runtime.a2
+translate g3.a2 g3 $g3
+translate bin/g3 a2 g3.a2 g3/runtime.a2
