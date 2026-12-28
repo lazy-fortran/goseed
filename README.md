@@ -63,6 +63,8 @@ The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a
 Go compiler. That one has to write the same bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/g1/` and `tests/g3/` those for G1 and G3, whose output comes from the usual compiler
 (`NAME.expected`), and programs that must be rejected or stopped.
 
-Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
+Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them).
+
+Licensed under [MIT](LICENSE-MIT) or [BSD with 3 clauses](LICENSE-BSD), the licence of Go, as you like (`MIT OR BSD-3-Clause`).
 
 Go is a trademark of Google. This project is independent of the owner and not endorsed by it.
