@@ -69,6 +69,10 @@ Licensed under [MIT](LICENSE-MIT) or [BSD with 3 clauses](LICENSE-BSD), the lice
 
 Go is a trademark of Google. This project is independent of the owner and not endorsed by it.
 
+## Origin
+
+Everything here was written for this project, by Christopher Albert with the help of AI programs. No code was copied or translated from another compiler. [Origin, prior art and licences](https://github.com/lazy-fortran/fortseed/blob/main/docs/origin.md) names the projects that built compilers from a few bytes before, above all [stage0](https://github.com/oriansj/stage0-posix), [GNU Mes](https://www.gnu.org/software/mes/) and [live-bootstrap](https://github.com/fosslinux/live-bootstrap), and the ideas that come from them. The Go distribution is downloaded and keeps its licence (BSD-3-Clause), also in the programs built from it. The declarations in [library/](library) that programs rely on, for example in `os` and `reflect`, are those of Go, © The Go Authors. The code behind them is our own.
+
 ## No warranty, no liability
 
 This applies whichever licence you choose, and in addition to its own terms:
