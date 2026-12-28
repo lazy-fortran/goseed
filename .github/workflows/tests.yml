@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends xxd gfortran
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends gfortran
       - run: make -j4 test
   go:
     runs-on: ubuntu-24.04
