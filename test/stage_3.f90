@@ -33,7 +33,7 @@ contains
 
   subroutine test(name)
     character(len=*), intent(in) :: name
-    character(len=:), allocatable :: output, expected
+    character(len=:), allocatable :: output, expected, folder
     integer :: status, wanted
 
     if (index(name, 'rejected_') == 1) then
@@ -41,8 +41,9 @@ contains
       if (status /= 1 .or. len(output) == 0) call fail(name//': status '//number_text(status)//' instead of 1', output)
       return
     end if
-    call run('mkdir '//work//'/'//name//' && cp tests/g3/'//name//'.go '//work//'/'//name)
-    call run('sh tools/program.sh '//processor//' '//work//'/program '//name//' '//work)
+    folder = name//'.program.folder'                 ! not only the name: one is library, as the folder of Go's library
+    call run('mkdir '//work//'/'//folder//' && cp tests/g3/'//name//'.go '//work//'/'//folder)
+    call run('sh tools/program.sh '//processor//' '//work//'/program '//folder//' '//work)
     wanted = 0
     if (index(name, 'stopped_') == 1) then
       wanted = 2
