@@ -43,27 +43,28 @@ The output is [assembly for every processor](https://github.com/lazy-fortran/for
 
 ## Go 1.5.4
 
-`make go` translates the compiler, assembler, linker and `pack` of Go 1.5.4 with G3. These four tools, still running on the operations of the seed, build themselves and the `go` command as programs for Linux on x86-64.
+`sh bootstrap.sh go` translates the compiler, assembler, linker and `pack` of Go 1.5.4 with G3. These four tools, still running on the operations of the seed, build themselves and the `go` command as programs for Linux on x86-64.
 [tools/plan.go](tools/plan.go) finds the files and options of every package with `go/build`, as the `go` command does.
 At the end the SHA-256 values are compared with those of the [official distribution](https://go.dev/dl/#go1.5.4).
 
 ## Go 1.27.5
 
-`make present` goes on from Go 1.5.4. Each version is built by the one before with its own `make.bash`, and the last one builds itself once more. Then `go`, `gofmt` and the eight tools, among them
+`sh bootstrap.sh present` goes on from Go 1.5.4. Each version is built by the one before with its own `make.bash`, and the last one builds itself once more. Then `go`, `gofmt` and the eight tools, among them
 the compiler and the linker, are compared with the [official distribution](https://go.dev/dl/#go1.27.5) for Linux on x86-64.
 
 ## Run it
 
 ```sh
-make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
-make -j4 test ARCH=riscv64    # for another processor, with qemu-user
-make -j4 go                   # the tools of Go 1.5.4 for Linux on x86-64, below build/ARCH/go/bin
-make -j4 present              # Go 1.27.5, below build/later/again/go
+sh bootstrap.sh            # G1, G2 and G3 for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64), into build/x86_64
+sh bootstrap.sh riscv64    # for another processor, with qemu-user
+fo test                    # tests this processor and all others that qemu-user runs here
+sh bootstrap.sh go         # the tools of Go 1.5.4 for Linux on x86-64, below build/ARCH/go/bin
+sh bootstrap.sh present    # Go 1.27.5, below build/later/again/go. JOBS=4 limits the programs at the same time
 ```
 
-The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit and the sources of Go 1.5.4 with a fixed SHA-256 value. It builds G1, G2, G2 with itself, G3 and G3 with itself. The test also builds G2 and G3 with the usual
+`bootstrap.sh` downloads [fortseed](https://github.com/lazy-fortran/fortseed) at the commit in `fpm.toml` and the sources of Go 1.5.4 with a fixed SHA-256 value. It builds G1, G2, G2 with itself, G3 and G3 with itself. The test also builds G2 and G3 with the usual
 Go compiler. That one has to write the same bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/g1/` and `tests/g3/` those for G1 and G3, whose output comes from the usual compiler
-(`NAME.expected`), and programs that must be rejected or stopped.
+(`NAME.expected`), and programs that must be rejected or stopped. The tests are written in Fortran and run with [fo](https://github.com/lazy-fortran/fo) or fpm.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them).
 
