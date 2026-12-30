@@ -1,5 +1,10 @@
-// Reads the source tree of Go 1.5 and writes the rules of make by which the programs named in the arguments are built from it, with
-// the options and build ids of the go command, and the files that cmd/dist writes. Its tests and cgo are left out.
+// Reads the source tree of Go 1.5 and writes the steps by which the programs named in the arguments are built from it, with the options and
+// build ids of the go command, and the files that cmd/dist writes. Its tests and cgo are left out. The steps are calls of a function of the shell:
+//
+//	use TOOL FILES RESULTS ARGUMENTS    all files are named relative to the tree
+//	copy FILE FILE
+//
+// Between two lines `next` they do not depend on each other.
 package main
 
 import (
@@ -17,6 +22,7 @@ type unit struct {
 	path string
 	id   string
 	deps map[string]*unit // all, also those of the imported packages
+	end  int              // the number of rounds after which it is ready
 }
 
 var units = map[string]*unit{}
@@ -97,15 +103,32 @@ func (u *unit) files(names []string) []string {
 	return result
 }
 
-func inTree(names []string) string { return "$(GO)/" + strings.Join(names, " $(GO)/") }
+var rounds [][]string
 
-// $(call use,TOOL,ARGUMENTS,FILES,RESULTS): all files are named relative to the tree
-func rule(target, tool, arguments string, files []string, results string) {
-	fmt.Printf("$(GO)/%s: %s\n\t$(call use,%s,%s,%s,%s)\n", target, inTree(files), tool, arguments, strings.Join(files, " "), results)
+func step(round int, line string) {
+	for len(rounds) <= round {
+		rounds = append(rounds, nil)
+	}
+	rounds[round] = append(rounds[round], line)
+}
+
+func use(round int, tool, arguments string, files []string, results string) {
+	step(round, "use "+tool+" '"+strings.Join(files, " ")+"' '"+results+"' '"+arguments+"'")
+}
+
+func (u *unit) start() int { // the first round in which all packages that it needs are ready
+	round := 0
+	for _, dep := range u.deps {
+		if dep.end > round {
+			round = dep.end
+		}
+	}
+	return round
 }
 
 func (u *unit) write() {
 	target := archive(u.path)
+	round := u.start()
 	arguments := "-trimpath /work -p " + u.path
 	if u.Name == "main" {
 		arguments = "-trimpath /work -p main"
@@ -125,24 +148,25 @@ func (u *unit) write() {
 		}
 	}
 	if len(u.SFiles) == 0 {
-		rule(target, "compile", "-o "+target+" "+arguments+" "+sources, files, target)
+		use(round, "compile", "-o "+target+" "+arguments+" "+sources, files, target)
+		u.end = round + 1
 		return
 	}
 	folder := "pkg/obj/" + u.path + "/"
 	first := folder + "go.a"
 	header := folder + "go_asm.h"
-	rule(first, "compile", "-o "+first+" -asmhdr "+header+" "+arguments+" "+sources, files, first+" "+header)
-	fmt.Printf("$(GO)/%s: $(GO)/%s\n", header, first)
+	use(round, "compile", "-o "+first+" -asmhdr "+header+" "+arguments+" "+sources, files, first+" "+header)
 	parts := []string{first}
 	for i, name := range u.files(u.SFiles) {
 		object := folder + strings.TrimSuffix(u.SFiles[i], ".s") + ".o"
 		inputs := append([]string{name, header, "src/runtime/textflag.h", "src/runtime/funcdata.h"}, u.files(u.HFiles)...)
-		rule(object, "asm", "-o "+object+" -trimpath /work -I "+folder+" -I src/runtime -D GOOS_linux -D GOARCH_amd64 "+name,
+		use(round+1, "asm", "-o "+object+" -trimpath /work -I "+folder+" -I src/runtime -D GOOS_linux -D GOARCH_amd64 "+name,
 			inputs, object)
 		parts = append(parts, object)
 	}
-	rule(target, "pack", "r "+first+" "+strings.Join(parts[1:], " "), parts, first)
-	fmt.Printf("\tcp $(GO)/%s $@\n", first)
+	use(round+2, "pack", "r "+first+" "+strings.Join(parts[1:], " "), parts, first)
+	step(round+3, "copy "+first+" "+target)
+	u.end = round + 4
 }
 
 func write(name, text string) {
@@ -170,6 +194,12 @@ func main() {
 			}
 		}
 		target := "bin/" + name
-		rule(target, "link", "-o "+target+" -L pkg/linux_amd64 -extld=gcc -buildmode=exe -buildid="+u.id+" "+main, files, target)
+		use(u.end, "link", "-o "+target+" -L pkg/linux_amd64 -extld=gcc -buildmode=exe -buildid="+u.id+" "+main, files, target)
+	}
+	for _, lines := range rounds {
+		for _, line := range lines {
+			fmt.Println(line)
+		}
+		fmt.Println("next")
 	}
 }
